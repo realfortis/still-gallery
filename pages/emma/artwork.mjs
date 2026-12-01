@@ -33,6 +33,47 @@ function retainedSlots(items, slots) {
 }
 
 const normalize = (text) => (text || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+const measurement = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?[¼½¾⅛⅜⅝⅞]?|[¼½¾⅛⅜⅝⅞])(?:\s*(?:mm|cm|m|in\b|["″]))?`;
+const dimensions = new RegExp(`\\b${measurement}(?:\\s*[x×]\\s*${measurement}){1,2}`, 'iu');
+
+function detailLines(value, names) {
+  const lines = (value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  // Legacy captions sometimes wrap the artist or title over several lines.
+  for (;;) {
+    const length = lines.findIndex((_, index) => names.has(normalize(lines.slice(0, index + 1).join(' '))));
+    if (length < 0) break;
+    lines.splice(0, length + 1);
+  }
+  return lines
+    .filter((line) => !/^(?:(?:CAD|USD)\s*)?\$/i.test(line))
+    .map((line) => line.replace(/\$\s*\d[\d,.]*(?:\s*(?:CAD|USD)\b)?/gi, '').trim())
+    .filter((line) => /[\p{L}\p{N}]/u.test(line) && !names.has(normalize(line)));
+}
+
+function captionDetails(work, placement, existing, caption) {
+  const names = new Set([normalize(work.artist), normalize(work.title)]);
+  for (const element of caption.querySelectorAll('strong, b, em, i')) {
+    if (element.textContent.trim()) names.add(normalize(element.textContent));
+  }
+  const catalogDetails = detailLines(work.caption, names);
+  const placementDetails = work.edited ? [] : detailLines(placement.caption, names);
+  const primary = placementDetails.length ? placementDetails : catalogDetails;
+  const visible = [];
+  let shown = existing;
+  for (const line of primary) {
+    const size = dimensions.exec(line);
+    if (shown.includes(normalize(line)) || (size && dimensions.test(shown))) continue;
+    const description = size ? line.slice(0, size.index).trim().replace(/[,;:]+$/, '').trim() : '';
+    const next = description && shown.includes(normalize(description)) ? line.slice(size.index) : line;
+    visible.push(next);
+    shown += ' ' + normalize(next);
+  }
+  if (!work.edited && !dimensions.test(shown)) {
+    const size = catalogDetails.map((line) => dimensions.exec(line)?.[0]).find(Boolean);
+    if (size) visible.push(size);
+  }
+  return visible.join('\n');
+}
 
 function emphasizeArtist(caption, artist) {
   const name = artist.trim().split(/\s+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
@@ -77,16 +118,12 @@ function captionFor(work, placement, safeContent) {
       caption.prepend(artist);
     }
   }
-  if (work.edited && placement.inline_html) {
-    const names = [normalize(work.artist), normalize(work.title)];
-    const detail = (work.caption || '').trim().split(/\r?\n/);
-    while (detail.length && names.includes(normalize(detail[0]))) detail.shift();
-    if (detail.join('').trim()) {
-      const note = document.createElement('span');
-      note.className = 'artwork-caption-detail';
-      note.textContent = detail.join('\n');
-      caption.append(note);
-    }
+  const details = captionDetails(work, placement, existing, caption);
+  if (details) {
+    const note = document.createElement('span');
+    note.className = 'artwork-caption-detail';
+    note.textContent = details;
+    caption.append(note);
   }
   return caption;
 }

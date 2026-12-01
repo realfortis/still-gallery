@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import { renderArtwork } from './artwork.mjs';
 
 const main = document.querySelector('main');
 const dialog = document.querySelector('dialog');
@@ -148,69 +149,6 @@ function displayCaption(work, item) {
   return (work.edited ? work.caption : item.caption || work.caption) || [work.artist, work.title].filter(Boolean).join('\n');
 }
 
-function addArtwork(fragment, page, works, assets, urlFor, detailsFor) {
-  const slots = [...fragment.querySelectorAll('a[data-work]')];
-  const newGrid = document.createElement('div');
-  newGrid.className = 'new-artwork';
-  const artworkMap = new Map(works.map((item) => [item.id, item]));
-  const placements = page.placements || [];
-  const isOriginalOrder = placements.length === slots.length && slots.every((slot, index) =>
-    slot.dataset.work === placements[index].work_id || !placements[index].work_id);
-  if (!isOriginalOrder) {
-    for (const slot of slots) {
-      const caption = slot.closest('td')?.querySelector('[data-art-caption]');
-      caption?.remove();
-      slot.remove();
-    }
-  }
-  const entries = new Map();
-  for (const [index, item] of placements.entries()) {
-    const work = artworkMap.get(item.work_id);
-    const slot = isOriginalOrder ? slots[index] : null;
-    const caption = slot?.closest('td')?.querySelector('[data-art-caption]');
-    if (!work) {
-      caption?.remove();
-      slot?.remove();
-      continue;
-    }
-    const asset = assets.get(work.asset_id);
-    const anchor = slot || document.createElement('a');
-    const image = anchor.querySelector('img') || document.createElement('img');
-    const text = work.title || 'View artwork';
-    image.alt = text;
-    image.loading = 'lazy';
-    anchor.href = '#artwork';
-    anchor.setAttribute('aria-label', text);
-    if (!image.parentNode) anchor.append(image);
-    applyImage(image, urlFor(asset?.thumbnail), 'Artwork preview unavailable');
-    const display = displayCaption(work, item);
-    entries.set(anchor, { asset, text, display, group: item.group || 'gallery' });
-    if (!slot) {
-      const tile = document.createElement('div');
-      const description = document.createElement('p');
-      description.textContent = [work.title, work.artist].filter(Boolean).join('\n');
-      tile.append(anchor, description);
-      newGrid.append(tile);
-    }
-    if (caption) {
-      if (work.edited) caption.textContent = display;
-      else caption.replaceChildren(safeContent(item.inline_html || ''));
-    }
-  }
-  if (newGrid.childNodes.length) fragment.append(newGrid);
-  for (const [anchor, item] of entries) {
-    anchor.addEventListener('click', (event) => {
-      event.preventDefault();
-      lightboxTrigger = anchor;
-      lightboxGroup = [...entries.values()].filter((entry) => entry.group === item.group);
-      lightboxIndex = lightboxGroup.indexOf(item);
-      lightboxDetailsFor = detailsFor;
-      if (!dialog.open) dialog.showModal();
-      drawLightbox();
-    });
-  }
-}
-
 async function drawLightbox() {
   const version = ++lightboxRequest;
   const item = lightboxGroup[lightboxIndex];
@@ -218,7 +156,7 @@ async function drawLightbox() {
   image.hidden = true;
   image.removeAttribute('src');
   image.alt = item.text;
-  dialog.querySelector('[data-caption]').textContent = item.display;
+  dialog.querySelector('[data-caption]').textContent = displayCaption(item.work, item.placement);
   dialog.querySelector('[data-count]').textContent = `${lightboxIndex + 1} of ${lightboxGroup.length}`;
   dialog.querySelector('[data-prev]').disabled = lightboxIndex === 0;
   dialog.querySelector('[data-next]').disabled = lightboxIndex + 1 === lightboxGroup.length;
@@ -388,7 +326,22 @@ function renderMedia({ page, settings }, { works, assets, urlFor, detailsFor = u
     }
     applyImage(image, urlFor(assetMap.get(image.dataset.asset)?.detail));
   }
-  addArtwork(main, page, works, assetMap, urlFor, detailsFor);
+  renderArtwork(main, page.placements || [], works, assetMap, {
+    safeContent,
+    setThumbnail(image, file) {
+      const missing = 'Artwork preview unavailable';
+      image.onerror = () => applyImage(image, '', missing);
+      applyImage(image, urlFor(file), missing);
+    },
+    open(link, item, group) {
+      lightboxTrigger = link;
+      lightboxGroup = group;
+      lightboxIndex = group.indexOf(item);
+      lightboxDetailsFor = detailsFor;
+      if (!dialog.open) dialog.showModal();
+      drawLightbox();
+    }
+  });
 }
 
 async function loadRoute(route, scrollTop) {

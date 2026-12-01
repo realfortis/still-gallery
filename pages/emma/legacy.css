@@ -28,7 +28,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #c49037; outline-offs
 .menu a:hover, .artists a:hover { color: white; text-decoration: underline; }
 .menu a[aria-current], .artists a[aria-current] { color: #fff; font-weight: bold; }
 .layout { display: grid; grid-template-columns: 195px minmax(0, 1fr); gap: 10px; align-items: start; margin-top: 10px; }
-body:has(main a[data-work], main .new-artwork) :is(.layout, footer) { width: min(1060px, 100%); }
+body:has(main :is(a[data-work], .artwork-card)) :is(.layout, footer) { width: min(1060px, 100%); }
 .artists { background: #c49a36; padding: 1.25rem .6rem 2rem; text-align: center; }
 .artists details { display: contents; }
 .artists summary { display: none; }
@@ -47,30 +47,31 @@ body:has(main a[data-work], main .new-artwork) :is(.layout, footer) { width: min
 .content table { width: 100%; max-width: 100%; border-spacing: .35rem; table-layout: fixed; }
 .content td { text-align: center; vertical-align: top; }
 .content td p { margin: .4rem 0 .9rem; }
-.images:has(> a[data-work]), .images table:has(a[data-work]) > tbody, .new-artwork {
+.images:has(> .artwork-card), .images table:has(.artwork-card) > tbody, .artwork-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(8rem, 100%), 1fr));
   gap: .85rem;
 }
-.images:has(> a[data-work]) > :not(a[data-work]),
-.images table:has(a[data-work]) :is(td, th)[colspan]:not(:has(a[data-work])) {
+.images:has(> .artwork-card) > :not(.artwork-card),
+.images table:has(.artwork-card) :is(td, th)[colspan]:not(:has(.artwork-card)) {
   grid-column: 1 / -1;
 }
-.images:has(> a[data-work]) > br,
-.images table:has(a[data-work]) td:empty { display: none; }
-.images table:has(a[data-work]) { display: block; }
-.images table:has(a[data-work]) tr { display: contents; }
-.content a[data-work],
-.new-artwork a { display: block; min-width: 0; }
-.content a[data-work] img,
-.new-artwork img {
+.images:has(> .artwork-card) > br,
+.images table:has(.artwork-card) td:empty { display: none; }
+.images table:has(.artwork-card) { display: block; }
+.images table:has(.artwork-card) tr { display: contents; }
+.artwork-card { margin: 0; min-width: 0; text-align: center; }
+.artwork-card > a { display: block; }
+.artwork-card > a img {
   display: block;
   width: 100%;
   aspect-ratio: 1;
   object-fit: contain;
 }
-.new-artwork { margin-block: 1.25rem; }
-.new-artwork p { text-align: center; }
+.artwork-grid { margin-block: 1.25rem; }
+.artwork-caption { margin-block: .4rem .9rem; font-size: .875rem; line-height: 1.48; font-synthesis: weight style; }
+.artwork-caption:empty { display: none; }
+.artwork-caption-detail { display: block; white-space: pre-line; }
 .image-missing { display: inline-block; padding: .5rem; border: 1px solid #ddd; }
 footer {
   display: flex;
